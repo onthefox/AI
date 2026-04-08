@@ -1,31 +1,16 @@
-# AI
+# AI — Artificial Intelligence Experiments
 
-Artificial Intelligence projects and experiments by onthefox.
+> Collection of AI/ML experiments, models, and integrations
 
-## Projects
+## Status: 🧪 Experimental
 
-Collection of AI/ML experiments, tools, and implementations.
+## Focus Areas
+- LLM integrations and prompt engineering
+- AI agent architectures
+- Model fine-tuning experiments
+- API wrapper implementations
 
----
-
-<div align="center">
-
-**onthefox** • Bridge Builder • Cross-Chain Architect
-
-```
-  /\_/\  
- ( 🔥‿🔥 ) 
- (  ✨  ) 
- /|     |\ 
-/_|     |_\
-```
-
-**KOTEBALTVOYROT**
-
-![Stars](https://img.shields.io/github/stars/onthefox/AI?style=flat&logo=github&color=orange)
-![License](https://img.shields.io/github/license/onthefox/AI?style=flat&color=blue)
-![Topics](https://img.shields.io/github/topics/onthefox/AI?style=flat)
-
-*Built with* 🔥 *by onthefox*
-
-</div>
+## Related Projects
+- [gemini-cli-tool](https://github.com/onthefox/gemini-cli-tool) — Gemini AI CLI
+- [auth-skill](https://github.com/onthefox/auth-skill) — Auth & security patterns
+- [QOS](https://github.com/onthefox/QOS) — Agent orchestration platform
