@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskForge Elite</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://js.puter.com/v2/"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <style>
+        body { background: #0a0a0f; font-family: system-ui, -apple-system, sans-serif; }
+        .card-glass { background: rgba(18,18,26,0.9); backdrop-filter: blur(10px); border: 1px solid #2a2a3a; }
+        .todo-item { transition: all 0.2s; border-left: 4px solid transparent; }
+        .todo-item:hover { border-left-color: #6366f1; background: rgba(99,102,241,0.05); }
+        .priority-high { border-left-color: #ef4444 !important; }
+        .priority-medium { border-left-color: #f59e0b !important; }
+        .priority-low { border-left-color: #6b7280 !important; }
+        .tag-ai { background: linear-gradient(90deg, #6366f1, #8b5cf6); color: white; font-size: 0.7rem; }
+        .tier-pro { background: #6366f1; color: white; box-shadow: 0 0 12px rgba(99,102,241,0.3); }
+        .shimmer { background: linear-gradient(90deg, #12121a 25%, #1a1a25 50%, #12121a 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .attachment-chip { background: #1a1a25; border: 1px solid #2a2a3a; border-radius: 6px; padding: 0.25rem 0.5rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem; }
+        .stat-card { background: #12121a; border: 1px solid #2a2a3a; border-radius: 12px; padding: 1rem; text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: #6366f1; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom border-secondary border-opacity-25">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="#">Task<span class="text-primary">Forge</span> <span class="badge bg-dark border border-secondary text-secondary fw-normal" style="font-size:0.6rem;">ELITE</span></a>
+            <div class="d-flex align-items-center gap-3">
+                <span id="userPill" class="d-none d-flex align-items-center gap-2">
+                    <span id="userName" class="text-secondary small"></span>
+                    <span id="tierBadge" class="badge bg-secondary">Free</span>
+                </span>
+                <button class="btn btn-sm btn-outline-light" id="authBtn" onclick="toggleAuth()">Sign In</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-4">
+        <div id="upgradeBanner" class="card upgrade-gradient mb-4 d-none" style="background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(139,92,246,0.1)); border: 1px solid #6366f1;">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div><h5 class="card-title mb-1">Unlock Elite Features</h5><p class="card-text text-secondary small mb-0">Unlimited todos, AI magic, 10MB attachments, team sharing.</p></div>
+                <button class="btn btn-primary" onclick="upgradeToPro()">Upgrade $5/mo</button>
+            </div>
+        </div>
+
+        <div id="adminPanel" class="card card-glass mb-4 d-none border-warning">
+            <div class="card-body">
+                <h6 class="card-subtitle mb-3 text-warning"><i class="bi bi-shield-lock"></i> Admin Console</h6>
+                <div class="d-flex gap-3 align-items-center flex-wrap">
+                    <div class="stat-card flex-fill"><div class="stat-value" id="adminCredits">0</div><div class="small text-secondary">Credits</div></div>
+                    <button class="btn btn-outline-warning btn-sm" onclick="runAdminStats()"><i class="bi bi-graph-up"></i> Run Analytics (1 credit)</button>
+                </div>
+                <div id="adminResult" class="mt-3 small font-monospace text-secondary d-none"></div>
+            </div>
+        </div>
+
+        <div class="card card-glass mb-4">
+            <div class="card-body">
+                <div class="input-group mb-3">
+                    <input type="text" id="taskInput" class="form-control bg-dark border-secondary text-light" placeholder="What needs to be done?" autocomplete="off">
+                    <button class="btn btn-primary" onclick="addTodo()"><i class="bi bi-plus-lg"></i> Add</button>
+                    <button class="btn btn-outline-info" onclick="addTodoAI()" id="aiBtn"><i class="bi bi-stars"></i> AI</button>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <small class="text-secondary" id="aiQuota"></small>
+                    <small class="text-secondary"><kbd class="bg-dark border border-secondary">Enter</kbd> to add · <kbd class="bg-dark border border-secondary">Ctrl+Enter</kbd> for AI</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-4"><div class="stat-card"><div class="stat-value" id="statTotal">0</div><div class="small text-secondary">Total</div></div></div>
+            <div class="col-4"><div class="stat-card"><div class="stat-value text-success" id="statDone">0</div><div class="small text-secondary">Done</div></div></div>
+            <div class="col-4"><div class="stat-card"><div class="stat-value text-warning" id="statRemaining">0</div><div class="small text-secondary">Left</div></div></div>
+        </div>
+
+        <div class="btn-group mb-4 w-100" role="group">
+            <button type="button" class="btn btn-outline-secondary active" onclick="setFilter('all', this)">All</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setFilter('active', this)">Active</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setFilter('completed', this)">Completed</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setFilter('work', this)">Work</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setFilter('personal', this)">Personal</button>
+        </div>
+
+        <div id="todoList" class="d-flex flex-column gap-2"></div>
+    </div>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="liveToast" class="toast align-items-center border-0" role="alert">
+            <div class="d-flex"><div class="toast-body" id="toastBody"></div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let todos = [], currentFilter = 'all', user = null, tier = 'free';
+        const axiosInstance = axios.create({ headers: { 'Content-Type': 'application/json' } });
+        
+        // HTTP 402 Auto-Redirect Interceptor
+        axiosInstance.interceptors.response.use(res => res, async err => {
+            if (err.response?.status === 402 && err.response.data?.checkoutUrl) {
+                showToast('Admin credits exhausted. Redirecting to secure refill...', 'warning');
+                setTimeout(() => { window.location.href = err.response.data.checkoutUrl; }, 1500);
+            }
+            return Promise.reject(err);
+        });
+
+        async function api(method, path, data) {
+            try { return (await axiosInstance({ method, url: path, data })).data; }
+            catch (err) { throw new Error(err.response?.data?.error || err.message); }
+        }
+
+        async function initAuth() {
+            if (puter.auth.isSignedIn()) {
+                user = await puter.auth.getUser();
+                document.getElementById('userName').textContent = user.username;
+                document.getElementById('authBtn').textContent = 'Sign Out';
+                document.getElementById('userPill').classList.remove('d-none');
+                await loadTodos();
+                const me = await api('get', '/api/me');
+                if (me.role === 'admin') {
+                    document.getElementById('adminPanel').classList.remove('d-none');
+                    document.getElementById('adminCredits').textContent = me.adminCredits;
+                }
+            } else { document.getElementById('authBtn').textContent = 'Sign In'; }
+            updateUI();
+        }
+
+        async function toggleAuth() {
+            if (puter.auth.isSignedIn()) { await puter.auth.signOut(); location.reload(); }
+            else { await puter.auth.signIn(); location.reload(); }
+        }
+
+        async function loadTodos() {
+            if (!puter.auth.isSignedIn()) return;
+            try {
+                const data = await api('get', '/api/todos');
+                todos = data.data || []; tier = data.tier || 'free';
+                renderTodos(); updateStats(data.meta);
+            } catch (e) { showToast(e.message, 'danger'); }
+        }
+
+        async function addTodo() {
+            const title = document.getElementById('taskInput').value.trim();
+            if (!title || !puter.auth.isSignedIn()) return;
+            const tempId = 'temp-' + Date.now();
+            todos.unshift({ id: tempId, title, completed: false, priority: 'medium', category: 'inbox', _optimistic: true });
+            renderTodos(); document.getElementById('taskInput').value = '';
+            try {
+                const data = await api('post', '/api/todos', { title });
+                todos = todos.map(t => t.id === tempId ? data.data : t); renderTodos();
+            } catch (e) { todos = todos.filter(t => t.id !== tempId); renderTodos(); showToast(e.message, 'danger'); }
+        }
+
+        async function addTodoAI() {
+            const text = document.getElementById('taskInput').value.trim();
+            if (!text || !puter.auth.isSignedIn()) return;
+            const btn = document.getElementById('aiBtn'); btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>'; btn.disabled = true;
+            try {
+                const data = await api('post', '/api/todos/ai-create', { text });
+                todos.unshift(data.data); renderTodos(); document.getElementById('taskInput').value = '';
+                showToast('AI created your task ✨', 'success'); await loadTodos();
+            } catch (e) { showToast(e.message, 'danger'); }
+            finally { btn.innerHTML = '<i class="bi bi-stars"></i> AI'; btn.disabled = false; }
+        }
+
+        async function toggleTodo(id) {
+            const todo = todos.find(t => t.id === id); if (!todo) return;
+            todo.completed = !todo.completed; renderTodos();
+            try { await api('put', `/api/todos/${id}`, { completed: todo.completed }); }
+            catch (e) { todo.completed = !todo.completed; renderTodos(); showToast(e.message, 'danger'); }
+        }
+
+        async function deleteTodo(id) {
+            if (!confirm('Delete this task?')) return;
+            const orig = [...todos]; todos = todos.filter(t => t.id !== id); renderTodos();
+            try { await api('delete', `/api/todos/${id}`); } catch (e) { todos = orig; renderTodos(); showToast(e.message, 'danger'); }
+        }
+
+        async function uploadAttachment(todoId) {
+            const input = document.createElement('input'); input.type = 'file';
+            input.onchange = async () => {
+                const file = input.files[0]; if (!file) return;
+                const reader = new FileReader();
+                reader.onload = async () => {
+                    try {
+                        const data = await api('post', `/api/todos/${todoId}/attachments`, { filename: file.name, mimetype: file.type, data: reader.result.split(',')[1] });
+                        const todo = todos.find(t => t.id === todoId); todo.attachments.push(data.data); renderTodos();
+                    } catch (e) { showToast(e.message, 'danger'); }
+                };
+                reader.readAsDataURL(file);
+            };
+            input.click();
+        }
+
+        async function deleteAttachment(todoId, attId) {
+            try { await api('delete', `/api/todos/${todoId}/attachments/${attId}`);
+            const todo = todos.find(t => t.id === todoId); todo.attachments = todo.attachments.filter(a => a.id !== attId); renderTodos(); }
+            catch (e) { showToast(e.message, 'danger'); }
+        }
+
+        async function runAdminStats() {
+            try {
+                const data = await api('post', '/api/admin/stats');
+                document.getElementById('adminResult').classList.remove('d-none');
+                document.getElementById('adminResult').textContent = JSON.stringify(data.data, null, 2);
+                document.getElementById('adminCredits').textContent = data.creditsRemaining;
+            } catch (e) { showToast(e.message, 'danger'); }
+        }
+
+        function renderTodos() {
+            const list = document.getElementById('todoList');
+            let filtered = currentFilter === 'active' ? todos.filter(t => !t.completed) : currentFilter === 'completed' ? todos.filter(t => t.completed) : ['work','personal'].includes(currentFilter) ? todos.filter(t => t.category === currentFilter) : todos;
+            if (filtered.length === 0) { list.innerHTML = '<div class="text-center py-5 text-secondary"><i class="bi bi-clipboard-check display-1 opacity-25"></i><p>No tasks found.</p></div>'; return; }
+            list.innerHTML = filtered.map(todo => `
+                <div class="card card-glass todo-item priority-${todo.priority} ${todo._optimistic ? 'shimmer' : ''}">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <input class="form-check-input" type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleTodo('${todo.id}')" ${todo._optimistic ? 'disabled' : ''}>
+                        <div class="flex-fill">
+                            <div class="d-flex gap-2 align-items-center">
+                                <span class="fw-medium ${todo.completed ? 'text-decoration-line-through text-secondary' : ''}">${escapeHtml(todo.title)}</span>
+                                ${todo.aiGenerated ? '<span class="badge tag-ai">AI</span>' : ''}
+                            </div>
+                            <div class="d-flex gap-2 mt-2 flex-wrap">
+                                ${(todo.attachments || []).map(att => `<span class="attachment-chip"><i class="bi bi-paperclip"></i> ${escapeHtml(att.filename)} <i class="bi bi-x-circle text-danger" style="cursor:pointer;" onclick="deleteAttachment('${todo.id}','${att.id}')"></i></span>`).join('')}
+                                ${!todo._optimistic ? `<button class="btn btn-link btn-sm p-0 text-secondary text-decoration-none" onclick="uploadAttachment('${todo.id}')"><i class="bi bi-plus-circle"></i> Add file</button>` : ''}
+                            </div>
+                        </div>
+                        <button class="btn btn-link text-danger p-1" onclick="deleteTodo('${todo.id}')" ${todo._optimistic ? 'disabled' : ''}><i class="bi bi-trash"></i></button>
+                    </div>
+                </div>`).join('');
+        }
+
+        function updateStats(meta) {
+            document.getElementById('statTotal').textContent = meta?.count || todos.length;
+            document.getElementById('statDone').textContent = todos.filter(t => t.completed).length;
+            document.getElementById('statRemaining').textContent = todos.filter(t => !t.completed).length;
+            document.getElementById('upgradeBanner').classList.toggle('d-none', tier !== 'free');
+            const badge = document.getElementById('tierBadge');
+            badge.textContent = tier === 'free' ? 'Free' : 'Pro';
+            badge.className = 'badge ' + (tier === 'free' ? 'bg-secondary' : 'tier-pro');
+            document.getElementById('aiQuota').textContent = tier === 'free' ? `${meta?.aiRemaining || 0} AI left today` : 'Unlimited AI';
+        }
+
+        function setFilter(f, btn) {
+            currentFilter = f;
+            document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active'); renderTodos();
+        }
+
+        function upgradeToPro() { showToast('Redirecting to Stripe Checkout...', 'info'); }
+        function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+        function showToast(msg, type = 'info') {
+            const el = document.getElementById('liveToast');
+            document.getElementById('toastBody').textContent = msg;
+            el.className = `toast align-items-center border-0 bg-${type === 'danger' ? 'danger' : type === 'success' ? 'success' : type === 'warning' ? 'warning text-dark' : 'dark'}`;
+            new bootstrap.Toast(el).show();
+        }
+
+        document.getElementById('taskInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); addTodo(); }
+            if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); addTodoAI(); }
+        });
+
+        setInterval(() => { if (document.visibilityState === 'visible' && puter.auth.isSignedIn()) loadTodos(); }, 15000);
+        initAuth();
+    </script>
+</body>
+</html>
